@@ -10,7 +10,10 @@
   },
   "description": "Superheroes rolling pools of d6: each 2 or 4 is a success, each 6 is two. Character sheets with trait pools, Resolve and Hero Points, and a quick reference. Needs CozyVTT 1.9.0 or later.",
   "tint": "red",
+  "dice": { "check": "d20-high" },
   "table": {
+    "hitPoints": "health",
+    "initiative": { "kind": "field", "field": "edge" },
     "conditions": [
       { "name": "Stunned", "abbreviation": "ST" },
       { "name": "Blinded", "abbreviation": "BL" },
@@ -35,6 +38,52 @@
       [10, 10, "Spend 1 Resolve to add 1 die to a roll. Resolve refills at the start of every issue."]
     ]
   },
+  "presets": [
+    { "name": "blank", "label": "Blank hero", "data": {} },
+    {
+      "name": "citizen_soldier",
+      "label": "Citizen Soldier",
+      "description": "The Quickstart's sample hero: a soldier who does not stay down.",
+      "data": {
+        "name": "Citizen Soldier",
+        "motivation": "idealism",
+        "resolve": { "current": 3, "maximum": 3 },
+        "hero_points": 125,
+        "abilities": {
+          "agility": { "rating": 6 },
+          "intellect": { "rating": 6 },
+          "might": { "rating": 12 },
+          "perception": { "rating": 6 },
+          "toughness": { "rating": 12 },
+          "willpower": { "rating": 9 }
+        },
+        "talents": {
+          "academics": { "rating": 3 },
+          "charm": { "rating": 5 },
+          "command": { "rating": 6 },
+          "covert": { "rating": 5 },
+          "investigation": { "rating": 3 },
+          "medicine": { "rating": 3 },
+          "professional": { "rating": 3 },
+          "science": { "rating": 3 },
+          "streetwise": { "rating": 3 },
+          "survival": { "rating": 3 },
+          "technology": { "rating": 3 },
+          "vehicles": { "rating": 5 }
+        },
+        "powers": [
+          { "id": "armor", "power": "Armor", "rank": 12 },
+          { "id": "regeneration", "power": "Regeneration", "rank": 12 },
+          { "id": "leadership", "power": "Leadership", "rank": 9 }
+        ],
+        "flaws": [
+          { "id": "enemy", "text": "Enemy (Doctor Berlin)" },
+          { "id": "quirk", "text": "Quirk (Old Fashioned)" },
+          { "id": "secret_identity", "text": "Secret Identity" }
+        ]
+      }
+    }
+  ],
   "sheet": {
     "nameField": "name",
     "sections": [
@@ -74,9 +123,126 @@
         "title": "Characteristics",
         "columns": 3,
         "fields": [
+          {
+            "id": "edge",
+            "label": "Edge",
+            "type": "computed",
+            "formula": "abilities.perception.rating + max(abilities.agility.rating, abilities.intellect.rating)"
+          },
           { "id": "resolve", "label": "Resolve", "type": "resource" },
           { "id": "hero_points", "label": "Hero Points", "type": "number", "min": 0, "max": 9999 }
         ]
+      },
+      {
+        "id": "health",
+        "type": "resource",
+        "title": "Health",
+        "max": {
+          "formula": "max(floor((abilities.toughness.rating + abilities.might.rating) / 2), floor((abilities.toughness.rating + abilities.willpower.rating) / 2))"
+        },
+        "belowZero": true
+      },
+      {
+        "id": "the_roll",
+        "type": "group",
+        "title": "The roll",
+        "columns": 2,
+        "fields": [
+          {
+            "id": "dice_mod",
+            "label": "Dice modifier",
+            "type": "number",
+            "min": -8,
+            "max": 16,
+            "default": 0,
+            "afterRoll": "reset"
+          },
+          { "id": "difficulty", "label": "Threshold", "type": "number", "min": 0, "max": 7 }
+        ]
+      },
+      {
+        "id": "abilities",
+        "type": "table",
+        "title": "Abilities",
+        "rows": "fixed",
+        "columns": [
+          { "id": "trait", "label": "Ability", "type": "label" },
+          { "id": "rating", "label": "Rank", "type": "number", "min": 0, "max": 30 },
+          { "id": "pool", "label": "Dice", "type": "computed", "formula": "rating + dice_mod" }
+        ],
+        "fixedRows": [
+          { "id": "agility", "labels": { "trait": "Agility" } },
+          { "id": "intellect", "labels": { "trait": "Intellect" } },
+          { "id": "might", "labels": { "trait": "Might" } },
+          { "id": "perception", "labels": { "trait": "Perception" } },
+          { "id": "toughness", "labels": { "trait": "Toughness" } },
+          { "id": "willpower", "labels": { "trait": "Willpower" } }
+        ],
+        "rowRoll": { "dice": "{pool}d6=2,4,6x2", "target": "difficulty" }
+      },
+      {
+        "id": "talents",
+        "type": "table",
+        "title": "Talents",
+        "rows": "fixed",
+        "columns": [
+          { "id": "trait", "label": "Talent", "type": "label" },
+          { "id": "rating", "label": "Rank", "type": "number", "min": 0, "max": 30 },
+          { "id": "pool", "label": "Dice", "type": "computed", "formula": "rating + dice_mod" }
+        ],
+        "fixedRows": [
+          { "id": "academics", "labels": { "trait": "Academics" } },
+          { "id": "charm", "labels": { "trait": "Charm" } },
+          { "id": "command", "labels": { "trait": "Command" } },
+          { "id": "covert", "labels": { "trait": "Covert" } },
+          { "id": "investigation", "labels": { "trait": "Investigation" } },
+          { "id": "medicine", "labels": { "trait": "Medicine" } },
+          { "id": "professional", "labels": { "trait": "Professional" } },
+          { "id": "science", "labels": { "trait": "Science" } },
+          { "id": "streetwise", "labels": { "trait": "Streetwise" } },
+          { "id": "survival", "labels": { "trait": "Survival" } },
+          { "id": "technology", "labels": { "trait": "Technology" } },
+          { "id": "vehicles", "labels": { "trait": "Vehicles" } }
+        ],
+        "rowRoll": { "dice": "{pool}d6=2,4,6x2", "target": "difficulty" }
+      },
+      {
+        "id": "powers",
+        "type": "table",
+        "title": "Powers",
+        "rows": "free",
+        "columns": [
+          { "id": "power", "label": "Power", "type": "text" },
+          {
+            "id": "source",
+            "label": "Source",
+            "type": "select",
+            "options": [
+              { "id": "innate", "label": "Innate" },
+              { "id": "magic", "label": "Magic" },
+              { "id": "psychic", "label": "Psychic" },
+              { "id": "super", "label": "Super" },
+              { "id": "tech", "label": "Tech" },
+              { "id": "trained", "label": "Trained" }
+            ]
+          },
+          { "id": "rank", "label": "Rank", "type": "number", "min": 0, "max": 30 },
+          { "id": "notes", "label": "Notes", "type": "text" },
+          { "id": "pool", "label": "Dice", "type": "computed", "formula": "rank + dice_mod" }
+        ],
+        "rowRoll": { "dice": "{pool}d6=2,4,6x2", "target": "difficulty" }
+      },
+      {
+        "id": "gear",
+        "type": "table",
+        "title": "Gear",
+        "rows": "free",
+        "columns": [
+          { "id": "item", "label": "Item", "type": "text" },
+          { "id": "dice", "label": "Dice", "type": "number", "min": 0, "max": 30 },
+          { "id": "notes", "label": "Notes", "type": "text" }
+        ],
+        "rowRoll": { "dice": "{dice}d6=2,4,6x2", "target": "difficulty" }
       },
       { "id": "perks", "type": "list", "title": "Perks" },
       { "id": "flaws", "type": "list", "title": "Flaws" },
