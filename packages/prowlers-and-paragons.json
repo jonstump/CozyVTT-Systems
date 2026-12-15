@@ -1,0 +1,107 @@
+{
+  "cozyVttPackage": 1,
+  "id": "prowlers-and-paragons",
+  "name": "Prowlers & Paragons",
+  "version": "1.0.0",
+  "authors": ["cozyvtt-systems contributors"],
+  "licence": {
+    "name": "CC BY-NC 4.0",
+    "notice": "This package is a fan-made character sheet for Prowlers & Paragons Ultimate Edition by LakeSide Games, released under CC BY-NC 4.0.\nProwlers & Paragons and related marks are trademarks of LakeSide Games, Inc. This package is not published or endorsed by LakeSide Games.\nThe administrator installing this package is responsible for having the right to use it on their CozyVTT instance."
+  },
+  "description": "Superheroes rolling pools of d6: each 2 or 4 is a success, each 6 is two. Character sheets with trait pools, Resolve and Hero Points, and a quick reference. Needs CozyVTT 1.9.0 or later.",
+  "tint": "red",
+  "table": {
+    "conditions": [
+      { "name": "Stunned", "abbreviation": "ST" },
+      { "name": "Blinded", "abbreviation": "BL" },
+      { "name": "Ensnared", "abbreviation": "EN" },
+      { "name": "Dazzled", "abbreviation": "DZ" },
+      { "name": "Surprised", "abbreviation": "SU" },
+      { "name": "Dying", "abbreviation": "DY" },
+      { "name": "Stable", "abbreviation": "SB" }
+    ]
+  },
+  "lookups": {
+    "quick_reference": [
+      [1, 1, "Successes needed. Easy 0 · Average 1 · Hard 2 · Daunting 3 · Brutal 4 · Inhuman 5 · Superhuman 6 or more"],
+      [2, 2, "Each 2 or 4 rolled is one success, each 6 is two; 1, 3 and 5 score nothing."],
+      [3, 3, "Actor's minus opponent's successes. −2 or less: Opponent · −1 to 0: Opponent, with Embellishment · 1 to 2: Actor, with Embellishment · 3 or more: Actor"],
+      [4, 4, "−2 or less: Complete Failure · −1 to 0: Failure with Silver Lining · 1 to 2: Success with Complication · 3 or more: Complete Success"],
+      [5, 5, "Assisting: +1d for one helper, +2d for a few, +3d for many."],
+      [6, 6, "Minions attacking as a group: 1–2 minions +2d · 3–5 +4d · 6–8 +6d · 9–12 +8d"],
+      [7, 7, "A special effect lasts half the net successes, rounded up, in pages."],
+      [8, 8, "A Hard (2) Toughness roll heals 1 Health per net success."],
+      [9, 9, "Instead of rolling, take 1 automatic success for every 2 dice not rolled."],
+      [10, 10, "Spend 1 Resolve to add 1 die to a roll. Resolve refills at the start of every issue."]
+    ]
+  },
+  "sheet": {
+    "nameField": "name",
+    "sections": [
+      {
+        "id": "identity",
+        "type": "group",
+        "title": "Identity",
+        "columns": 2,
+        "fields": [
+          { "id": "name", "label": "Hero name", "type": "text" },
+          { "id": "real_name", "label": "Real name", "type": "text" },
+          {
+            "id": "motivation",
+            "label": "Motivation",
+            "type": "select",
+            "options": [
+              { "id": "adventure", "label": "Adventure" },
+              { "id": "altruism", "label": "Altruism" },
+              { "id": "career", "label": "Career" },
+              { "id": "devotion", "label": "Devotion" },
+              { "id": "idealism", "label": "Idealism" },
+              { "id": "justice", "label": "Justice" },
+              { "id": "knowledge", "label": "Knowledge" },
+              { "id": "nature", "label": "Nature" },
+              { "id": "redemption", "label": "Redemption" },
+              { "id": "responsibility", "label": "Responsibility" },
+              { "id": "trouble", "label": "Trouble" },
+              { "id": "virtue", "label": "Virtue" }
+            ]
+          },
+          { "id": "quote", "label": "Quote", "type": "text" }
+        ]
+      },
+      {
+        "id": "derived",
+        "type": "group",
+        "title": "Characteristics",
+        "columns": 3,
+        "fields": [
+          { "id": "resolve", "label": "Resolve", "type": "resource" },
+          { "id": "hero_points", "label": "Hero Points", "type": "number", "min": 0, "max": 9999 }
+        ]
+      },
+      { "id": "perks", "type": "list", "title": "Perks" },
+      { "id": "flaws", "type": "list", "title": "Flaws" },
+      { "id": "connections", "type": "list", "title": "Connections" },
+      { "id": "details", "type": "list", "title": "Details" },
+      { "id": "origin", "type": "longtext", "title": "Origin" },
+      {
+        "id": "quickref",
+        "type": "group",
+        "title": "Quick reference",
+        "columns": 1,
+        "fields": [
+          { "id": "qr_thresholds", "label": "Thresholds", "type": "computed", "formula": "lookup(quick_reference, 1)" },
+          { "id": "qr_scoring", "label": "Counting successes", "type": "computed", "formula": "lookup(quick_reference, 2)" },
+          { "id": "qr_opposed", "label": "Opposed rolls (net successes)", "type": "computed", "formula": "lookup(quick_reference, 3)" },
+          { "id": "qr_results", "label": "Traditional results (net successes)", "type": "computed", "formula": "lookup(quick_reference, 4)" },
+          { "id": "qr_assist", "label": "Assisting", "type": "computed", "formula": "lookup(quick_reference, 5)" },
+          { "id": "qr_minions", "label": "Minion groups", "type": "computed", "formula": "lookup(quick_reference, 6)" },
+          { "id": "qr_effects", "label": "Special-effect duration", "type": "computed", "formula": "lookup(quick_reference, 7)" },
+          { "id": "qr_recovery", "label": "Recovery", "type": "computed", "formula": "lookup(quick_reference, 8)" },
+          { "id": "qr_auto", "label": "Automatic successes", "type": "computed", "formula": "lookup(quick_reference, 9)" },
+          { "id": "qr_resolve", "label": "Resolve", "type": "computed", "formula": "lookup(quick_reference, 10)" }
+        ]
+      },
+      { "id": "gm_notes", "type": "longtext", "title": "GM notes", "gmOnly": true }
+    ]
+  }
+}
