@@ -1,0 +1,15 @@
+# Governing: SPEC-0001 REQ "Offline Validation" (stdlib-only Python under tools/), ADR-0001
+#
+# ruff is the only Python tool this repo uses, and it is installed by CI rather
+# than vendored: the repo itself stays dependency-free (the validator is
+# stdlib-only). Run it locally with `ruff check .` and `ruff format --check .`.
+
+# Keep in step with the python-version in .github/workflows/ci.yml.
+target-version = "py313"
+line-length = 120
+
+[lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade,
+# SIM simplify, PL pylint subset. Deliberately modest: the validator is a
+# small script, not a library.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "PLE", "PLW"]
