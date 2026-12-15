@@ -104,9 +104,13 @@ jobs:
           exit $status
       - name: make validate
         # Wired now, active once #6 (Offline Validation) adds the Makefile.
-        # `make -n validate` asks whether the target exists without running it.
+        # The guard greps for the target's definition rather than using
+        # `make -n validate`: a dry run also fails when the target exists but a
+        # prerequisite is missing, which would skip validation with only a
+        # notice. Once the target is defined, `make validate` runs unguarded,
+        # so any failure in it fails the job.
         run: |
-          if [[ -f Makefile ]] && make -n validate > /dev/null 2>&1; then
+          if [[ -f Makefile ]] && grep -qE '^validate[[:space:]]*:' Makefile; then
             make validate
           else
             echo "::notice::No 'validate' make target yet; skipping (arrives with #6)."
