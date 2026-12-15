@@ -283,6 +283,31 @@ class Rolls(ValidatorCase):
         section(self.pkg, "abilities")["rowRoll"]["target"] = "difficulty +"
         self.assertFinds("The formula ends too soon.")
 
+    def test_column_passing_on_text_is_no_placeholder(self) -> None:
+        abilities = section(self.pkg, "abilities")
+        abilities["columns"].append({"id": "txt", "label": "T", "type": "computed", "formula": "qr_thresholds"})
+        abilities["rowRoll"]["dice"] = "{txt}d6"
+        self.assertFinds("{txt} can come to text")
+
+    def test_column_passing_on_a_text_column(self) -> None:
+        abilities = section(self.pkg, "abilities")
+        abilities["columns"] += [
+            {"id": "txt", "label": "T", "type": "computed", "formula": "lookup(quick_reference, 1)"},
+            {"id": "txt2", "label": "T2", "type": "computed", "formula": "if(rating > 0, txt, txt)"},
+        ]
+        abilities["rowRoll"]["target"] = "txt2"
+        self.assertFinds("can come to text, where a number is needed")
+
+    def test_text_columns_stay_in_their_table(self) -> None:
+        # A text column named `txt` in Talents says nothing about Abilities' own number column `txt`.
+        section(self.pkg, "talents")["columns"].append(
+            {"id": "txt", "label": "T", "type": "computed", "formula": "qr_thresholds"}
+        )
+        abilities = section(self.pkg, "abilities")
+        abilities["columns"].append({"id": "txt", "label": "T", "type": "computed", "formula": "rating"})
+        abilities["rowRoll"]["dice"] = "{txt}d6"
+        self.assertEqual(self.findings(), [])
+
     def test_target_cannot_be_text(self) -> None:
         section(self.pkg, "abilities")["rowRoll"]["target"] = "qr_thresholds"
         self.assertFinds("can come to text, where a number is needed")
@@ -327,6 +352,23 @@ class Formulas(ValidatorCase):
         finding = self.assertFinds("A formula reads its own value")
         self.assertIn("abilities.pool", finding.message)
         self.assertIn("abilities.echo", finding.message)
+
+    def test_circle_through_a_resource_maximum(self) -> None:
+        section(self.pkg, "derived")["fields"].append(
+            {"id": "hp_echo", "label": "E", "type": "computed", "formula": "health.maximum"}
+        )
+        section(self.pkg, "health")["max"] = {"formula": "hp_echo + 1"}
+        finding = self.assertFinds("A formula reads its own value")
+        self.assertIn("health.max", finding.message)
+        self.assertIn("hp_echo", finding.message)
+
+    def test_reading_a_resource_maximum_is_not_a_circle(self) -> None:
+        # Reading `health.maximum` from outside its own formula is fine; Health's
+        # real max reads the Abilities, not this field.
+        section(self.pkg, "derived")["fields"].append(
+            {"id": "half_health", "label": "H", "type": "computed", "formula": "floor(health.maximum / 2)"}
+        )
+        self.assertEqual(self.findings(), [])
 
     def test_syntax(self) -> None:
         cases = {

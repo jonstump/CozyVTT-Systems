@@ -29,6 +29,7 @@ throwaway instance stays the final word; see docs/testing/.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import logging
 import re
@@ -294,11 +295,13 @@ class Scope:
     resources: dict[str, bool] = field(default_factory=dict)  # resource id -> has temporary
     fixed_cells: dict[str, dict[str, str]] = field(default_factory=dict)  # table id -> {row.col: col type}
     row_columns: dict[str, str] = field(default_factory=dict)  # column id -> type, inside a table
-    text_valued: set[str] = field(default_factory=set)  # computed parts that can come to text
+    text_valued: set[str] = field(default_factory=set)  # computed parts that can come to text ("@col" in a row)
+    formula_max: set[str] = field(default_factory=set)  # resources whose `max` is a formula
 
     def with_row(self, columns: dict[str, str], text_columns: set[str]) -> Scope:
-        return Scope(
-            self.numbers, self.resources, self.fixed_cells, columns, self.text_valued | {f"@{c}" for c in text_columns}
+        """This scope, inside one row of a table: its columns readable by bare id, as "@col" in reads."""
+        return dataclasses.replace(
+            self, row_columns=columns, text_valued=self.text_valued | {f"@{c}" for c in text_columns}
         )
 
 
@@ -551,7 +554,7 @@ class Validator:
         field_total = 0
         tables: list[tuple[dict[str, Any], Where]] = []
         computed: list[tuple[str, str, Where]] = []  # id, formula, where
-        resource_max: list[tuple[str, Where]] = []  # formula, where
+        resource_max: list[tuple[str, str, Where]] = []  # resource id, formula, where
         rolls: list[tuple[dict[str, Any], Where, str]] = []  # roll, where, key
 
         for si, section in enumerate(sections):
@@ -598,14 +601,16 @@ class Validator:
                     if ftype == "resource":
                         scope.resources[fid] = bool(fld.get("temporary"))
                         if isinstance(fld.get("max"), dict):
-                            resource_max.append((fld["max"].get("formula", ""), fw.at("max")))
+                            scope.formula_max.add(fid)
+                            resource_max.append((fid, fld["max"].get("formula", ""), fw.at("max")))
                     if isinstance(fld.get("roll"), dict):
                         rolls.append((fld["roll"], fw, "roll"))
             elif stype == "resource":
                 scope.resources[sid or "?"] = bool(section.get("temporary"))
                 self.resource_keys(section, sw, is_field=False)
-                if isinstance(section.get("max"), dict):
-                    resource_max.append((section["max"].get("formula", ""), sw.at("max")))
+                if isinstance(section.get("max"), dict) and sid:
+                    scope.formula_max.add(sid)
+                    resource_max.append((sid, section["max"].get("formula", ""), sw.at("max")))
             elif stype == "table":
                 tables.append((section, sw))
             elif stype == "list" and "checkable" in section and not isinstance(section["checkable"], bool):
@@ -629,8 +634,8 @@ class Validator:
         # Table columns need the part ids first, then each table's own checks.
         table_columns: dict[str, tuple[dict[str, str], set[str], Where]] = {}
         for section, sw in tables:
-            cols, text_cols = self.table_section(section, sw, set(owners), creature=creature)
-            table_columns[section.get("id", "?")] = (cols, text_cols, sw)
+            cols = self.table_section(section, sw, set(owners), creature=creature)
+            table_columns[section.get("id", "?")] = (cols, set(), sw)
             if section.get("rows") == "fixed":
                 cells: dict[str, str] = {}
                 for row in section.get("fixedRows") or []:
@@ -640,12 +645,22 @@ class Validator:
                 scope.fixed_cells[section.get("id", "?")] = cells
 
         # Formulas: syntax, names, then circles.
-        scope.text_valued = self.text_valued(computed, table_columns)
+        # Text first: fields, then each table's columns, which may pass a field's text on.
+        scope.text_valued = self.text_valued(computed)
+        for section, _sw in tables:
+            tid = section.get("id", "?")
+            if tid in table_columns:
+                cols, _, tw = table_columns[tid]
+                table_columns[tid] = (cols, self.text_columns(section, scope.text_valued), tw)
+        # Governing: SPEC-0001 REQ "Offline Validation" — no circles through other formulas.
+        # The graph holds computed fields (by id), computed columns ("table@col") and
+        # resource maximums given by a formula ("resource#max"), since a formula that
+        # reads `resource.maximum` reads that formula.
         graph: dict[str, set[str]] = {}
         for fid, formula, fw in computed:
             graph[fid] = self.formula(formula, fw, "formula", scope)
-        for formula, mw in resource_max:
-            self.formula(formula, mw, "formula", scope, number_needed=True)
+        for rid, formula, mw in resource_max:
+            graph[f"{rid}#max"] = self.formula(formula, mw, "formula", scope, number_needed=True)
         for section, sw in tables:
             tid = section.get("id", "?")
             cols, text_cols, _ = table_columns.get(tid, ({}, set(), sw))
@@ -759,15 +774,15 @@ class Validator:
 
     def table_section(
         self, section: dict[str, Any], sw: Where, part_ids: set[str], *, creature: bool
-    ) -> tuple[dict[str, str], set[str]]:
-        """A table's columns, fixed rows and roll keys. Returns column id -> type and text-valued columns."""
+    ) -> dict[str, str]:
+        """A table's columns, fixed rows and roll keys. Returns column id -> type."""
         rows = section.get("rows")
         if rows not in {"fixed", "free"}:
             self.bad(sw, "rows", "This must be one of: fixed, free.")
         columns = section.get("columns")
         if not isinstance(columns, list):
             self.bad(sw, "columns", "This key is missing.")
-            return {}, set()
+            return {}
         max_cols = CREATURE_MAX_COLUMNS if creature else MAX_TABLE_COLUMNS
         self.count(columns, 1, max_cols, sw, "columns")
         cols: dict[str, str] = {}
@@ -847,18 +862,36 @@ class Validator:
                     if norm in labels_seen:
                         self.bad(rw, "label", "An earlier roll of this table has this label.")
                     labels_seen.add(norm)
-        text_cols = {c for c, t in cols.items() if t == "computed" and self._reads_text(section, c)}
-        return cols, text_cols
+        return cols
 
-    def _reads_text(self, section: dict[str, Any], col_id: str) -> bool:
-        for col in section.get("columns") or []:
-            if isinstance(col, dict) and col.get("id") == col_id:
-                return any(self.lookups.get(name) for name in _lookup_names(col.get("formula", "")))
-        return False
+    def text_columns(self, section: dict[str, Any], text_fields: set[str]) -> set[str]:
+        """A table's computed columns that can come to text.
 
-    def text_valued(
-        self, computed: list[tuple[str, str, Where]], tables: dict[str, tuple[dict[str, str], set[str], Where]]
-    ) -> set[str]:
+        A column can when its formula calls a lookup with text rows, or names a text-valued
+        field, or another text-valued column of the same table, passed on (as by `if`).
+        """
+        formulas = {
+            col["id"]: col["formula"]
+            for col in section.get("columns") or []
+            if isinstance(col, dict)
+            and col.get("type") == "computed"
+            and isinstance(col.get("id"), str)
+            and isinstance(col.get("formula"), str)
+        }
+        result: set[str] = set()
+        changed = True
+        while changed:
+            changed = False
+            for cid, formula in formulas.items():
+                if cid in result:
+                    continue
+                names = _names(formula)
+                if any(self.lookups.get(n) for n in _lookup_names(formula)) or names & (text_fields | result):
+                    result.add(cid)
+                    changed = True
+        return result
+
+    def text_valued(self, computed: list[tuple[str, str, Where]]) -> set[str]:
         """Computed fields whose formula can come to text: a lookup with text rows, or such a field, passed on."""
         result: set[str] = set()
         changed = True
@@ -870,8 +903,6 @@ class Validator:
                 if any(self.lookups.get(n) for n in _lookup_names(formula)) or (_names(formula) & result):
                     result.add(fid)
                     changed = True
-        for cols in tables.values():
-            result |= {f"@{c}" for c in cols[1]}
         return result
 
     # -- rolls ---------------------------------------------------------------
@@ -1095,6 +1126,8 @@ class Validator:
                     self.bad(where, key, f'"{name}" names no part of a resource.')
                 elif parts[1] == "temporary" and not scope.resources[parts[0]]:
                     self.bad(where, key, f'"{name}": the resource has no "temporary": true.')
+                elif parts[1] == "maximum" and parts[0] in scope.formula_max:
+                    reads.add(f"{parts[0]}#max")
             else:
                 cells = scope.fixed_cells.get(parts[0])
                 ctype = None if cells is None else cells.get(f"{parts[1]}.{parts[2]}")
@@ -1119,7 +1152,7 @@ class Validator:
                     loop = trail[trail.index(nxt) :] + [nxt]
                     if frozenset(loop) not in reported:
                         reported.add(frozenset(loop))
-                        pretty = " → ".join(n.replace("@", ".") for n in loop)
+                        pretty = " → ".join(n.replace("@", ".").replace("#", ".") for n in loop)
                         self.bad(where, "(formulas)", f"A formula reads its own value: {pretty}.")
                 elif state.get(nxt) is None:
                     visit(nxt, trail)
