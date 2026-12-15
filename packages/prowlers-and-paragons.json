@@ -269,5 +269,106 @@
       },
       { "id": "gm_notes", "type": "longtext", "title": "GM notes", "gmOnly": true }
     ]
+  },
+  "creatures": {
+    "sections": [
+      {
+        "id": "combat_stats",
+        "type": "group",
+        "title": "Abilities",
+        "columns": 4,
+        "fields": [
+          { "id": "agility", "label": "Agility", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "intellect", "label": "Intellect", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "might", "label": "Might", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "perception", "label": "Perception", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "toughness", "label": "Toughness", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "willpower", "label": "Willpower", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "edge", "label": "Edge", "type": "computed", "formula": "perception + max(agility, intellect)" }
+        ]
+      },
+      {
+        "id": "talents",
+        "type": "group",
+        "title": "Talents",
+        "columns": 4,
+        "fields": [
+          { "id": "academics", "label": "Academics", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "charm", "label": "Charm", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "command", "label": "Command", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "covert", "label": "Covert", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "investigation", "label": "Investigation", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "medicine", "label": "Medicine", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "professional", "label": "Professional", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "science", "label": "Science", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "streetwise", "label": "Streetwise", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "survival", "label": "Survival", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "technology", "label": "Technology", "type": "number", "min": 0, "max": 30, "default": 2 },
+          { "id": "vehicles", "label": "Vehicles", "type": "number", "min": 0, "max": 30, "default": 2 }
+        ]
+      },
+      {
+        "id": "minions",
+        "type": "group",
+        "title": "Minions",
+        "columns": 3,
+        "fields": [
+          { "id": "threat", "label": "Threat", "type": "number", "min": 0, "max": 30, "default": 3 },
+          { "id": "group_size", "label": "Group size", "type": "number", "min": 1, "max": 12, "default": 1 },
+          {
+            "id": "group_bonus",
+            "label": "Group attack bonus (dice)",
+            "type": "computed",
+            "formula": "if(group_size <= 2, 2, if(group_size <= 5, 4, if(group_size <= 8, 6, 8)))"
+          }
+        ]
+      },
+      {
+        "id": "powers",
+        "type": "table",
+        "title": "Powers",
+        "rows": "free",
+        "columns": [
+          { "id": "power", "label": "Power", "type": "text" },
+          {
+            "id": "source",
+            "label": "Source",
+            "type": "select",
+            "options": [
+              { "id": "innate", "label": "Innate" },
+              { "id": "magic", "label": "Magic" },
+              { "id": "psychic", "label": "Psychic" },
+              { "id": "super", "label": "Super" },
+              { "id": "tech", "label": "Tech" },
+              { "id": "trained", "label": "Trained" }
+            ]
+          },
+          { "id": "rank", "label": "Rank", "type": "number", "min": 0, "max": 30 },
+          { "id": "notes", "label": "Notes", "type": "text" }
+        ],
+        "rowRoll": { "dice": "{rank}d6=2,4,6x2" }
+      },
+      {
+        "id": "gear",
+        "type": "table",
+        "title": "Gear",
+        "rows": "free",
+        "columns": [
+          { "id": "item", "label": "Item", "type": "text" },
+          { "id": "dice", "label": "Dice", "type": "number", "min": 0, "max": 30 },
+          { "id": "notes", "label": "Notes", "type": "text" }
+        ],
+        "rowRoll": { "dice": "{dice}d6=2,4,6x2" }
+      }
+    ],
+    "hitPoints": {
+      "label": "Health",
+      "max": { "formula": "max(floor((toughness + might) / 2), floor((toughness + willpower) / 2))" }
+    },
+    "initiative": { "kind": "field", "field": "edge" },
+    "texts": [
+      { "list": "traits", "title": "Perks & Flaws" },
+      { "list": "actions", "title": "Special Rules" }
+    ]
   }
 }
